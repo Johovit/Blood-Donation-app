@@ -1,8 +1,34 @@
+import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/context/AuthContext";
+import { supabase } from "@/lib/supabase";
 
 export default function DonorDashboard() {
+  const { user, signOut } = useAuth();
+  const [profile, setProfile] = useState<any>(null);
+  const [donorData, setDonorData] = useState<any>(null);
+  const [requests, setRequests] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (!user) return;
+
+    const fetchData = async () => {
+      const [profileRes, donorRes, requestRes] = await Promise.all([
+        supabase.from('profiles').select('*').eq('id', user.id).single(),
+        supabase.from('donors').select('*').eq('id', user.id).single(),
+        supabase.from('blood_requests').select('*, hospitals(hospital_name)').eq('status', 'pending').order('created_at', { ascending: false }).limit(5)
+      ]);
+
+      if (profileRes.data) setProfile(profileRes.data);
+      if (donorRes.data) setDonorData(donorRes.data);
+      if (requestRes.data) setRequests(requestRes.data);
+    };
+
+    fetchData();
+  }, [user]);
+
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">
       <header className="bg-white border-b px-6 py-4 flex justify-between items-center">
@@ -12,7 +38,7 @@ export default function DonorDashboard() {
           </div>
           <span className="font-bold text-xl">Donor Dashboard</span>
         </div>
-        <Button variant="outline" size="sm">Logout</Button>
+        <Button variant="outline" size="sm" onClick={signOut}>Logout</Button>
       </header>
       
       <main className="flex-1 p-6 max-w-7xl mx-auto w-full grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -26,25 +52,25 @@ export default function DonorDashboard() {
             <CardContent>
               <div className="flex items-center gap-4 mb-4">
                 <div className="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center text-2xl font-bold">
-                  O+
+                  {donorData?.blood_group || "?"}
                 </div>
                 <div>
-                  <h3 className="font-bold text-lg">John Doe</h3>
-                  <p className="text-sm text-gray-500">New York, NY</p>
+                  <h3 className="font-bold text-lg">{profile?.full_name || "Loading..."}</h3>
+                  <p className="text-sm text-gray-500">{donorData?.city || "Location not set"}</p>
                 </div>
               </div>
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between">
                   <span className="text-gray-500">Status</span>
-                  <Badge variant="default" className="bg-green-600">Eligible</Badge>
+                  <Badge variant="default" className="bg-green-600">{donorData?.availability ? 'Eligible' : 'Not Eligible'}</Badge>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-gray-500">Total Donations</span>
-                  <span className="font-medium">3</span>
+                  <span className="font-medium">0</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-gray-500">Last Donation</span>
-                  <span className="font-medium">Jan 12, 2026</span>
+                  <span className="font-medium">{donorData?.last_donation_date || 'Never'}</span>
                 </div>
               </div>
               <Button className="w-full mt-4" variant="outline">Edit Profile</Button>
@@ -57,7 +83,7 @@ export default function DonorDashboard() {
             </CardHeader>
             <CardContent>
               <div className="text-center py-4">
-                <p className="text-4xl font-bold text-red-600">9</p>
+                <p className="text-4xl font-bold text-red-600">0</p>
                 <p className="text-sm text-gray-500 mt-1">Lives Saved</p>
               </div>
             </CardContent>
@@ -72,26 +98,23 @@ export default function DonorDashboard() {
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                {/* Mock Request */}
-                <div className="p-4 border rounded-lg flex justify-between items-center bg-red-50 border-red-100">
-                  <div>
-                    <Badge variant="destructive" className="mb-2">URGENT</Badge>
-                    <h4 className="font-bold">City Central Hospital</h4>
-                    <p className="text-sm text-gray-600">Requires 2 units of O+ blood.</p>
-                    <p className="text-xs text-gray-500 mt-1">2.4 miles away • 10 mins ago</p>
-                  </div>
-                  <Button className="bg-red-600 hover:bg-red-700">Accept Request</Button>
-                </div>
-
-                <div className="p-4 border rounded-lg flex justify-between items-center">
-                  <div>
-                    <Badge variant="secondary" className="mb-2 bg-yellow-100 text-yellow-800">Medium</Badge>
-                    <h4 className="font-bold">Mercy Clinic</h4>
-                    <p className="text-sm text-gray-600">Requires 1 unit of O+ blood.</p>
-                    <p className="text-xs text-gray-500 mt-1">5.1 miles away • 2 hours ago</p>
-                  </div>
-                  <Button variant="outline">View Details</Button>
-                </div>
+                {requests.length === 0 ? (
+                  <p className="text-sm text-gray-500 py-4 text-center">No active blood requests at the moment.</p>
+                ) : (
+                  requests.map((req) => (
+                    <div key={req.id} className={`p-4 border rounded-lg flex justify-between items-center ${req.urgency === 'High' ? 'bg-red-50 border-red-100' : ''}`}>
+                      <div>
+                        {req.urgency === 'High' && <Badge variant="destructive" className="mb-2">URGENT</Badge>}
+                        {req.urgency === 'Medium' && <Badge variant="secondary" className="mb-2 bg-yellow-100 text-yellow-800">Medium</Badge>}
+                        {req.urgency === 'Low' && <Badge variant="secondary" className="mb-2">Low</Badge>}
+                        <h4 className="font-bold">{req.hospitals?.hospital_name || "Unknown Hospital"}</h4>
+                        <p className="text-sm text-gray-600">Requires {req.units_required} units of {req.blood_group} blood.</p>
+                        <p className="text-xs text-gray-500 mt-1">{new Date(req.created_at).toLocaleDateString()}</p>
+                      </div>
+                      <Button className="bg-red-600 hover:bg-red-700 text-white">Accept Request</Button>
+                    </div>
+                  ))
+                )}
               </div>
             </CardContent>
           </Card>

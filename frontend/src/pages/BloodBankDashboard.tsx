@@ -1,7 +1,49 @@
+import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/context/AuthContext";
+import { supabase } from "@/lib/supabase";
 
 export default function BloodBankDashboard() {
+  const { user, signOut } = useAuth();
+  const [inventory, setInventory] = useState<Record<string, number>>({
+    "A+": 0, "O+": 0, "B+": 0, "AB+": 0,
+    "A-": 0, "O-": 0, "B-": 0, "AB-": 0
+  });
+
+  useEffect(() => {
+    fetchInventory();
+  }, [user]);
+
+  const fetchInventory = async () => {
+    if (!user) return;
+    const { data } = await supabase
+      .from('blood_inventory')
+      .select('blood_group, units')
+      .eq('blood_bank_id', user.id);
+    
+    if (data) {
+      const newInv = { ...inventory };
+      data.forEach(item => {
+        newInv[item.blood_group] = (newInv[item.blood_group] || 0) + item.units;
+      });
+      setInventory(newInv);
+    }
+  };
+
+  const handleAddUnits = async () => {
+    // In a real app, this would open a modal to input group, units, and expiry.
+    // For demonstration, we simply insert a dummy row of O+ blood.
+    if (!user) return;
+    await supabase.from('blood_inventory').insert({
+      blood_bank_id: user.id,
+      blood_group: 'O+',
+      units: 10,
+      expiry_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
+    });
+    fetchInventory();
+  };
+
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">
       <header className="bg-white border-b px-6 py-4 flex justify-between items-center">
@@ -11,13 +53,13 @@ export default function BloodBankDashboard() {
           </div>
           <span className="font-bold text-xl">Blood Bank Dashboard</span>
         </div>
-        <Button variant="outline" size="sm">Logout</Button>
+        <Button variant="outline" size="sm" onClick={signOut}>Logout</Button>
       </header>
       
       <main className="flex-1 p-6 max-w-7xl mx-auto w-full">
         <div className="flex justify-between items-center mb-6">
           <h2 className="text-2xl font-bold">Inventory Management</h2>
-          <Button className="bg-red-600 hover:bg-red-700">Add Units</Button>
+          <Button className="bg-red-600 hover:bg-red-700 text-white" onClick={handleAddUnits}>Quick Add 10 Units (O+)</Button>
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
@@ -28,7 +70,7 @@ export default function BloodBankDashboard() {
               </CardHeader>
               <CardContent className="text-center">
                 <p className="text-sm text-gray-500">Units Available</p>
-                <p className="text-2xl font-bold">{Math.floor(Math.random() * 50)}</p>
+                <p className="text-2xl font-bold">{inventory[group]}</p>
               </CardContent>
             </Card>
           ))}

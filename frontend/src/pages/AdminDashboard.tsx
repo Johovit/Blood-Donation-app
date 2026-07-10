@@ -1,14 +1,45 @@
+import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/context/AuthContext";
+import { supabase } from "@/lib/supabase";
 
 export default function AdminDashboard() {
+  const { signOut } = useAuth();
+  const [stats, setStats] = useState({
+    donors: 0,
+    hospitals: 0,
+    bloodBanks: 0,
+    activeRequests: 0,
+  });
+
+  useEffect(() => {
+    fetchStats();
+  }, []);
+
+  const fetchStats = async () => {
+    const [donorRes, hospitalRes, bankRes, reqRes] = await Promise.all([
+      supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'donor'),
+      supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'hospital'),
+      supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'blood_bank'),
+      supabase.from('blood_requests').select('*', { count: 'exact', head: true }).eq('status', 'pending')
+    ]);
+
+    setStats({
+      donors: donorRes.count || 0,
+      hospitals: hospitalRes.count || 0,
+      bloodBanks: bankRes.count || 0,
+      activeRequests: reqRes.count || 0,
+    });
+  };
+
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">
       <header className="bg-gray-900 text-white border-b px-6 py-4 flex justify-between items-center">
         <div className="flex items-center gap-2">
           <span className="font-bold text-xl">LifeLink Admin</span>
         </div>
-        <Button variant="outline" size="sm" className="text-black">Logout</Button>
+        <Button variant="outline" size="sm" className="text-black" onClick={signOut}>Logout</Button>
       </header>
       
       <main className="flex-1 p-6 max-w-7xl mx-auto w-full">
@@ -20,7 +51,7 @@ export default function AdminDashboard() {
               <CardTitle className="text-sm font-medium text-gray-500">Total Donors</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-bold">1,248</p>
+              <p className="text-3xl font-bold">{stats.donors}</p>
             </CardContent>
           </Card>
           <Card>
@@ -28,7 +59,7 @@ export default function AdminDashboard() {
               <CardTitle className="text-sm font-medium text-gray-500">Total Hospitals</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-bold">42</p>
+              <p className="text-3xl font-bold">{stats.hospitals}</p>
             </CardContent>
           </Card>
           <Card>
@@ -36,7 +67,7 @@ export default function AdminDashboard() {
               <CardTitle className="text-sm font-medium text-gray-500">Total Blood Banks</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-bold">18</p>
+              <p className="text-3xl font-bold">{stats.bloodBanks}</p>
             </CardContent>
           </Card>
           <Card>
@@ -44,7 +75,7 @@ export default function AdminDashboard() {
               <CardTitle className="text-sm font-medium text-gray-500">Active Requests</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-bold text-red-600">5</p>
+              <p className="text-3xl font-bold text-red-600">{stats.activeRequests}</p>
             </CardContent>
           </Card>
         </div>
@@ -57,16 +88,7 @@ export default function AdminDashboard() {
             <CardContent>
                <ul className="space-y-4 text-sm">
                  <li className="flex justify-between border-b pb-2">
-                   <span>New donor registered (John D.)</span>
-                   <span className="text-gray-500">2 mins ago</span>
-                 </li>
-                 <li className="flex justify-between border-b pb-2">
-                   <span>Hospital request fulfilled (Mercy Clinic)</span>
-                   <span className="text-gray-500">15 mins ago</span>
-                 </li>
-                 <li className="flex justify-between pb-2">
-                   <span>Blood Bank inventory updated (Central Bank)</span>
-                   <span className="text-gray-500">1 hr ago</span>
+                   <span className="text-gray-500">Live feed coming soon. Database connected successfully.</span>
                  </li>
                </ul>
             </CardContent>
